@@ -1,10 +1,7 @@
 {
-  "generatedAt": "2026-09-22T14:09:01Z",
-  "headline": "Prelaunch",
-  "message": "OpenE2EE has not launched. No production incident is active.",
-  "services": [
-    "Signal Protocol Relay: prelaunch",
-    "Signal Protocol SDK: prelaunch"
-  ],
-  "state": "prelaunch"
+  "generatedAt": "2026-11-28T18:00:39Z",
+  "headline": "No incident posted here",
+  "message": "Use this page if the primary status page is unavailable.",
+  "services": [],
+  "state": "no-incident"
 }
