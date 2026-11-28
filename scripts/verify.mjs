@@ -2,20 +2,12 @@ import { copyFile, mkdir, readFile, writeFile } from "node:fs/promises";
 
 const source = JSON.parse(await readFile("status.json", "utf8"));
 const fields = ["generatedAt", "headline", "message", "services", "state"];
-const states = new Set([
-  "degraded",
-  "maintenance",
-  "operational",
-  "outage",
-  "prelaunch",
+const stateLabels = new Map([
+  ["no-incident", null],
+  ["degraded", "Degraded service"],
+  ["maintenance", "Scheduled maintenance"],
+  ["outage", "Service outage"],
 ]);
-const stateLabels = {
-  degraded: "Degraded service",
-  maintenance: "Scheduled maintenance",
-  operational: "All systems operational",
-  outage: "Service outage",
-  prelaunch: "Prelaunch",
-};
 
 function assert(condition, message) {
   if (!condition) throw new Error(message);
@@ -48,16 +40,25 @@ assert(
   typeof source.message === "string" && source.message.length >= 1 && source.message.length <= 500,
   "message must contain 1 to 500 characters.",
 );
-assert(
-  Array.isArray(source.services) &&
-    source.services.length >= 1 &&
-    source.services.length <= 12 &&
-    source.services.every(
-      (value) => typeof value === "string" && value.length >= 1 && value.length <= 100,
-    ),
-  "services must contain 1 to 12 bounded public strings.",
-);
-assert(states.has(source.state), "state is not an allowed public state.");
+const stateLabel = stateLabels.get(source.state);
+assert(stateLabel !== undefined, "state is not an allowed public state.");
+const isIncident = stateLabel !== null;
+if (isIncident) {
+  assert(
+    Array.isArray(source.services) &&
+      source.services.length >= 1 &&
+      source.services.length <= 12 &&
+      source.services.every(
+        (value) => typeof value === "string" && value.length >= 1 && value.length <= 100,
+      ),
+    "services must contain 1 to 12 bounded public strings.",
+  );
+} else {
+  assert(
+    Array.isArray(source.services) && source.services.length === 0,
+    "services must be empty when state is no-incident.",
+  );
+}
 
 const serialized = JSON.stringify(source);
 for (const prohibited of [
@@ -100,10 +101,10 @@ const html = `<!doctype html>
     .panel { border: 1px solid #29303b; border-radius: 1.25rem; background: #10141b; padding: clamp(1.25rem, 4vw, 2rem); box-shadow: 0 1.5rem 4rem rgb(0 0 0 / 35%); }
     .state { display: inline-flex; align-items: center; gap: .65rem; font-weight: 700; }
     .state::before { content: ""; width: .7rem; height: .7rem; border-radius: 999px; background: #7c8cff; box-shadow: 0 0 0 .3rem rgb(124 140 255 / 14%); }
-    [data-state="operational"] .state::before { background: #45d39d; box-shadow: 0 0 0 .3rem rgb(69 211 157 / 14%); }
     [data-state="degraded"] .state::before, [data-state="maintenance"] .state::before { background: #f2bd5b; box-shadow: 0 0 0 .3rem rgb(242 189 91 / 14%); }
     [data-state="outage"] .state::before { background: #ff6b7a; box-shadow: 0 0 0 .3rem rgb(255 107 122 / 14%); }
     .message { color: #c4cad4; font-size: 1.08rem; line-height: 1.65; margin: 1.2rem 0 1.6rem; }
+    a { color: #bfc7ff; }
     ul { list-style: none; margin: 0; padding: 0; border-top: 1px solid #29303b; }
     li { padding: .9rem 0; border-bottom: 1px solid #29303b; color: #e7eaf0; }
     footer { color: #808a99; font-size: .8rem; line-height: 1.5; margin-top: 1rem; }
@@ -112,13 +113,14 @@ const html = `<!doctype html>
 <body>
   <main data-state="${escapeHtml(source.state)}">
     <div class="eyebrow">OpenE2EE emergency status</div>
-    <h1>${escapeHtml(source.headline)}</h1>
-    <section class="panel" aria-labelledby="service-state">
-      <div class="state" id="service-state">${escapeHtml(stateLabels[source.state])}</div>
+    <h1 id="notice">${escapeHtml(source.headline)}</h1>
+    <section class="panel" aria-labelledby="notice">
+      ${isIncident ? `<div class="state">${escapeHtml(stateLabel)}</div>` : ""}
       <p class="message">${escapeHtml(source.message)}</p>
-      <ul>${services}</ul>
+      ${isIncident ? `<ul>${services}</ul>` : ""}
+      <p><a href="https://status.open-e2ee.dev/">Primary status page</a></p>
     </section>
-    <footer>Updated ${escapeHtml(source.generatedAt)} · Static emergency surface on the provider-native GitHub Pages hostname.</footer>
+    <footer>Notice updated <time datetime="${escapeHtml(source.generatedAt)}">${escapeHtml(source.generatedAt)}</time></footer>
   </main>
 </body>
 </html>
